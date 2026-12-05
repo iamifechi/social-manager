@@ -1,0 +1,347 @@
+{
+  "schemaVersion": "1.0",
+  "project": "social-manager",
+  "version": "1.0.0",
+  "updatedAt": "2026-12-04T20:23:00.593Z",
+  "summary": {
+    "completionPercentage": 67.7,
+    "totalWeight": 31,
+    "completedWeight": 21,
+    "totalRequirements": 10,
+    "completedRequirements": 7,
+    "openBugsCount": 0
+  },
+  "requirements": [
+    {
+      "code": "REQ-001",
+      "title": "Project Setup & Environment Configuration",
+      "weight": 2,
+      "priority": "P0",
+      "status": "done",
+      "dependsOn": [],
+      "blockedBy": [],
+      "criteriaDone": 4,
+      "criteriaTotal": 4,
+      "acceptanceCriteria": [
+        {
+          "text": "Strict TypeScript build (`pnpm build`) and type-check (`pnpm typecheck`) configured",
+          "done": true
+        },
+        {
+          "text": "Environment variables validated on startup via `loadConfig()` (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `GOOGLE_REFRESH_TOKEN`, `YOUTUBE_CHANNEL_ID`)",
+          "done": true
+        },
+        {
+          "text": "Optional/defaulted settings validated (`SCAN_TIME_UTC` defaulting to `09:00`, `SCAN_BATCH_SIZE` `1..100` defaulting to `10`, `AGENT_PROVIDER` defaulting to `openai`, provider keys/URLs/models)",
+          "done": true
+        },
+        {
+          "text": "`pnpm get-refresh-token` CLI helper available to obtain `GOOGLE_REFRESH_TOKEN` via Google OAuth2",
+          "done": true
+        }
+      ]
+    },
+    {
+      "code": "REQ-002",
+      "title": "YouTube Channel Discovery & Caption Retrieval",
+      "weight": 3,
+      "priority": "P0",
+      "status": "done",
+      "dependsOn": [
+        "REQ-001"
+      ],
+      "blockedBy": [],
+      "criteriaDone": 5,
+      "criteriaTotal": 5,
+      "acceptanceCriteria": [
+        {
+          "text": "`YouTubeService.findVideosMissingDescriptions()` resolves the channel's `uploads` playlist, paginates through all `playlistItems`, and fetches `snippet` + `status` in batches of up to 50",
+          "done": true
+        },
+        {
+          "text": "Only videos with `privacyStatus === \"public\"` and a blank/whitespace-only description are returned as candidates",
+          "done": true
+        },
+        {
+          "text": "External YouTube API responses are validated with Zod schemas",
+          "done": true
+        },
+        {
+          "text": "`downloadSrtTranscript()` downloads an available caption track as SRT and converts `quotaExceeded` / `dailyLimitExceeded` errors into `YouTubeQuotaExceededError`",
+          "done": true
+        },
+        {
+          "text": "Publishing updates the video's `snippet` (`title`, `description`, `tags`, preserving existing `categoryId`) only when invoked after approval",
+          "done": true
+        }
+      ]
+    },
+    {
+      "code": "REQ-003",
+      "title": "Metadata Schema & Description Formatting",
+      "weight": 2,
+      "priority": "P0",
+      "status": "done",
+      "dependsOn": [
+        "REQ-001"
+      ],
+      "blockedBy": [],
+      "criteriaDone": 3,
+      "criteriaTotal": 3,
+      "acceptanceCriteria": [
+        {
+          "text": "`metadataSchema` validates `title` (1–100 chars), `summary` (1–4500 chars), `chapters` (up to 100 `{ timestamp, title }` entries in `MM:SS` or `HH:MM:SS`), `hashtags` (up to 15 `#...` tokens), and `tags` (up to 30 tags, combined comma-joined length <= 500 chars)",
+          "done": true
+        },
+        {
+          "text": "`formatDescription()` renders `summary`, optional `Chapters` section, and optional `hashtags` line separated by blank lines",
+          "done": true
+        },
+        {
+          "text": "`formatDescription()` throws if the formatted description exceeds YouTube's 5,000-character limit",
+          "done": true
+        }
+      ]
+    },
+    {
+      "code": "REQ-004",
+      "title": "Pluggable AI Metadata Agents",
+      "weight": 3,
+      "priority": "P0",
+      "status": "done",
+      "dependsOn": [
+        "REQ-003"
+      ],
+      "blockedBy": [],
+      "criteriaDone": 6,
+      "criteriaTotal": 6,
+      "acceptanceCriteria": [
+        {
+          "text": "`compactSrt()` strips SRT indices/markup and formats cues as `[HH:MM:SS] text`, throwing if no valid cues exist",
+          "done": true
+        },
+        {
+          "text": "`OpenAIAdapter` supports `OPENAI_API_KEY`, `OPENAI_MODEL` (default `gpt-4o-mini`), and `OPENAI_BASE_URL` for OpenAI-compatible providers",
+          "done": true
+        },
+        {
+          "text": "`GeminiAdapter` supports `GEMINI_API_KEY` and `GEMINI_MODEL` (default `gemini-2.0-flash`)",
+          "done": true
+        },
+        {
+          "text": "`CustomAdapter` sends a JSON `POST` (`{ video, transcript, prompt }`) with optional Bearer token to `CUSTOM_AGENT_URL` and accepts either the metadata object or `{ metadata }`",
+          "done": true
+        },
+        {
+          "text": "`AgentFactory` supports runtime switching between `openai`, `gemini`, and `custom` and `AGENT_MODEL` overrides",
+          "done": true
+        },
+        {
+          "text": "All agent responses are parsed and validated against `metadataSchema` via `parseMetadataResponse()`",
+          "done": true
+        }
+      ]
+    },
+    {
+      "code": "REQ-005",
+      "title": "Scheduled & Manual Scan Pipeline",
+      "weight": 3,
+      "priority": "P0",
+      "status": "done",
+      "dependsOn": [
+        "REQ-002",
+        "REQ-004"
+      ],
+      "blockedBy": [],
+      "criteriaDone": 5,
+      "criteriaTotal": 5,
+      "acceptanceCriteria": [
+        {
+          "text": "`ScanScheduler` schedules a daily run at `SCAN_TIME_UTC` (`HH:mm` UTC) without scanning immediately on startup or catching up on missed runs",
+          "done": true
+        },
+        {
+          "text": "`MetadataScanService.scan()` prevents concurrent scans (`activeScan` single-flight guard)",
+          "done": true
+        },
+        {
+          "text": "Candidates with an existing pending draft in `DraftStore` are skipped",
+          "done": true
+        },
+        {
+          "text": "Each scan processes at most `SCAN_BATCH_SIZE` new candidates",
+          "done": true
+        },
+        {
+          "text": "`YouTubeQuotaExceededError` aborts the current scan immediately rather than attempting remaining videos; per-video non-quota errors are logged without crashing the service",
+          "done": true
+        }
+      ]
+    },
+    {
+      "code": "REQ-006",
+      "title": "Telegram Review, Editing & Approval Workflow",
+      "weight": 5,
+      "priority": "P0",
+      "status": "done",
+      "dependsOn": [
+        "REQ-002",
+        "REQ-003",
+        "REQ-004",
+        "REQ-005"
+      ],
+      "blockedBy": [],
+      "criteriaDone": 6,
+      "criteriaTotal": 6,
+      "acceptanceCriteria": [
+        {
+          "text": "Middleware ignores all messages and rejects callback queries from chats other than `TELEGRAM_CHAT_ID`",
+          "done": true
+        },
+        {
+          "text": "`/scan` triggers an independent manual scan without altering the daily schedule",
+          "done": true
+        },
+        {
+          "text": "`/agent` reports the active provider; `/agent <openai|gemini|custom>` switches it at runtime",
+          "done": true
+        },
+        {
+          "text": "Approval cards display draft metadata with inline buttons for **Publish**, **Cancel**, and **Edit** (`title`, `summary`, `chapters`, `hashtags`, `tags`)",
+          "done": true
+        },
+        {
+          "text": "Reply-based editing validates user input against `metadataSchema` and updates the stored draft and Telegram card",
+          "done": true
+        },
+        {
+          "text": "Pressing **Publish** updates the YouTube video once (guarded against double-clicks), removes the draft from `MemoryDraftStore`, and updates the card; pressing **Cancel** discards the draft without touching YouTube",
+          "done": true
+        }
+      ]
+    },
+    {
+      "code": "REQ-007",
+      "title": "Automated Test Suite (No Live Credentials)",
+      "weight": 3,
+      "priority": "P1",
+      "status": "done",
+      "dependsOn": [
+        "REQ-001",
+        "REQ-002",
+        "REQ-003",
+        "REQ-004",
+        "REQ-005",
+        "REQ-006"
+      ],
+      "blockedBy": [],
+      "criteriaDone": 2,
+      "criteriaTotal": 2,
+      "acceptanceCriteria": [
+        {
+          "text": "`pnpm test` runs `tsx --test src/**/*.test.ts` using local HTTP test servers and fixtures without requiring live API credentials",
+          "done": true
+        },
+        {
+          "text": "Integration tests cover end-to-end scan-to-Telegram-to-publish flows",
+          "done": true
+        }
+      ]
+    },
+    {
+      "code": "REQ-008",
+      "title": "Candidate Enrichment Without Caption Downloads",
+      "weight": 2,
+      "priority": "P1",
+      "status": "todo",
+      "dependsOn": [
+        "REQ-002"
+      ],
+      "blockedBy": [],
+      "criteriaDone": 0,
+      "criteriaTotal": 2,
+      "acceptanceCriteria": [
+        {
+          "text": "`VideoCandidate` includes canonical YouTube URL and optional thumbnail URL",
+          "done": false
+        },
+        {
+          "text": "Discovery flow does not call `captions.list` or `captions.download`",
+          "done": false
+        }
+      ]
+    },
+    {
+      "code": "REQ-009",
+      "title": "Gemini Interactions API Video URL Input & Discriminated Result Contract",
+      "weight": 5,
+      "priority": "P1",
+      "status": "blocked",
+      "dependsOn": [
+        "REQ-004",
+        "REQ-008"
+      ],
+      "blockedBy": [
+        "REQ-008"
+      ],
+      "criteriaDone": 0,
+      "criteriaTotal": 3,
+      "acceptanceCriteria": [
+        {
+          "text": "Gemini adapter sends the public YouTube URL as a video input to the Interactions API using a supported model",
+          "done": false
+        },
+        {
+          "text": "Responses are parsed with a discriminated Zod schema (`success` vs `error` with codes `transcript_unavailable`, `video_unavailable`, `unsupported_video`, `generation_failed`)",
+          "done": false
+        },
+        {
+          "text": "Backend classifies retryability and sanitizes error messages without exposing credentials or raw payloads",
+          "done": false
+        }
+      ]
+    },
+    {
+      "code": "REQ-010",
+      "title": "Telegram Error Cards & Bounded Manual Retries",
+      "weight": 3,
+      "priority": "P1",
+      "status": "blocked",
+      "dependsOn": [
+        "REQ-006",
+        "REQ-009"
+      ],
+      "blockedBy": [
+        "REQ-009"
+      ],
+      "criteriaDone": 0,
+      "criteriaTotal": 5,
+      "acceptanceCriteria": [
+        {
+          "text": "Error cards display video title, public URL, thumbnail (when available), and a concise safe error reason",
+          "done": false
+        },
+        {
+          "text": "**Retry** button is shown only for recoverable failures and capped at 3 manual attempts per video (no automatic retries)",
+          "done": false
+        },
+        {
+          "text": "Concurrent duplicate retry callbacks for the same video are prevented",
+          "done": false
+        },
+        {
+          "text": "Successful retry replaces the error card with the standard approval card",
+          "done": false
+        },
+        {
+          "text": "Deterministic unit/integration tests cover permanent vs recoverable failures, retry limits, duplicate retry protection, and recovery to approval",
+          "done": false
+        }
+      ]
+    }
+  ],
+  "issues": {
+    "bugs": [],
+    "other": []
+  }
+}

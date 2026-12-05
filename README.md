@@ -50,6 +50,10 @@ times (default `2`) using `Retry-After` or exponential backoff.
   it does not scan immediately or catch up on a missed run.
 - `/scan` starts an independent manual scan and does not change the daily
   schedule.
+- `/find [all|public|unlisted|private] <query>` searches channel uploads by
+  title, video ID, or YouTube URL (including non-public videos) and lets you
+  open any result as an editable card with a **Visibility** toggle (`Public` /
+  `Unlisted` / `Private`).
 - **Webhook mode:** Set `TELEGRAM_WEBHOOK_URL` (e.g. `https://example.com/webhook`)
   to register a Telegram webhook instead of long-polling. The built-in HTTP
   server listens on `HOST:PORT` (default `0.0.0.0:3000`) and exposes:

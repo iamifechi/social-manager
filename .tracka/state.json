@@ -2,13 +2,13 @@
   "schemaVersion": "1.0",
   "project": "social-manager",
   "version": "1.0.0",
-  "updatedAt": "2026-12-04T20:23:00.593Z",
+  "updatedAt": "2026-12-05T19:57:42.543Z",
   "summary": {
-    "completionPercentage": 67.7,
+    "completionPercentage": 100,
     "totalWeight": 31,
-    "completedWeight": 21,
+    "completedWeight": 31,
     "totalRequirements": 10,
-    "completedRequirements": 7,
+    "completedRequirements": 10,
     "openBugsCount": 0
   },
   "requirements": [
@@ -32,7 +32,7 @@
           "done": true
         },
         {
-          "text": "Optional/defaulted settings validated (`SCAN_TIME_UTC` defaulting to `09:00`, `SCAN_BATCH_SIZE` `1..100` defaulting to `10`, `AGENT_PROVIDER` defaulting to `openai`, provider keys/URLs/models)",
+          "text": "Optional/defaulted settings validated (`SCAN_TIME_UTC` defaulting to `09:00`, `SCAN_BATCH_SIZE` `1..100` defaulting to `10`, `AI_RPM_LIMIT` `1..1000` defaulting to `15`, `AI_MAX_RETRIES` `0..5` defaulting to `2`, `AGENT_PROVIDER` defaulting to `openai`, webhook/HTTP settings `TELEGRAM_WEBHOOK_URL`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_WEBHOOK_PATH`, `SCAN_WEBHOOK_SECRET`, `HOST`, `PORT`, and provider keys/URLs/models)",
           "done": true
         },
         {
@@ -51,15 +51,19 @@
         "REQ-001"
       ],
       "blockedBy": [],
-      "criteriaDone": 5,
-      "criteriaTotal": 5,
+      "criteriaDone": 6,
+      "criteriaTotal": 6,
       "acceptanceCriteria": [
         {
-          "text": "`YouTubeService.findVideosMissingDescriptions()` resolves the channel's `uploads` playlist, paginates through all `playlistItems`, and fetches `snippet` + `status` in batches of up to 50",
+          "text": "`YouTubeService.findVideosMissingDescriptions()` resolves the channel's `uploads` playlist, paginates through all `playlistItems`, and fetches `snippet`, `status`, and `contentDetails` in batches of up to 50",
           "done": true
         },
         {
-          "text": "Only videos with `privacyStatus === \"public\"` and a blank/whitespace-only description are returned as candidates",
+          "text": "Only videos with `privacyStatus === \"public\"` and a blank/whitespace-only description are returned as scan candidates",
+          "done": true
+        },
+        {
+          "text": "`searchChannelVideos()` and `getVideoById()` support searching and retrieving `public`, `unlisted`, and `private` channel uploads by title, ID, or URL",
           "done": true
         },
         {
@@ -71,7 +75,7 @@
           "done": true
         },
         {
-          "text": "Publishing updates the video's `snippet` (`title`, `description`, `tags`, preserving existing `categoryId`) only when invoked after approval",
+          "text": "Publishing updates the video's `snippet` (`title`, `description`, `tags`, preserving existing `categoryId`) and optional `status.privacyStatus` only when invoked after approval",
           "done": true
         }
       ]
@@ -86,19 +90,23 @@
         "REQ-001"
       ],
       "blockedBy": [],
-      "criteriaDone": 3,
-      "criteriaTotal": 3,
+      "criteriaDone": 4,
+      "criteriaTotal": 4,
       "acceptanceCriteria": [
         {
-          "text": "`metadataSchema` validates `title` (1–100 chars), `summary` (1–4500 chars), `chapters` (up to 100 `{ timestamp, title }` entries in `MM:SS` or `HH:MM:SS`), `hashtags` (up to 15 `#...` tokens), and `tags` (up to 30 tags, combined comma-joined length <= 500 chars)",
+          "text": "`metadataSchema` validates `title` (1–100 chars), `summary` (1–4500 chars), `chapters` (normalizing common timestamp formats via `normalizeChapterTimestamp()` to `MM:SS` or `HH:MM:SS`, up to 100 entries), `hashtags` (up to 15 `#...` tokens), and `tags` (up to 30 tags, combined comma-joined length <= 500 chars)",
           "done": true
         },
         {
-          "text": "`formatDescription()` renders `summary`, optional `Chapters` section, and optional `hashtags` line separated by blank lines",
+          "text": "`formatDescription()` renders `summary`, optional `Chapters` section, and optional `hashtags` line separated by blank lines; `parseDescriptionToMetadata()` parses existing descriptions back into editable drafts",
           "done": true
         },
         {
           "text": "`formatDescription()` throws if the formatted description exceeds YouTube's 5,000-character limit",
+          "done": true
+        },
+        {
+          "text": "`normalizeMetadataForVideo()` preserves original video titles (`[TOPIC] - [SERIES] [PART NUMBER] - [SPEAKER] - [DATE]`) unless edited in Telegram, and omits chapters for videos shorter than 10 minutes (`durationSeconds < 600`)",
           "done": true
         }
       ]
@@ -113,11 +121,15 @@
         "REQ-003"
       ],
       "blockedBy": [],
-      "criteriaDone": 6,
-      "criteriaTotal": 6,
+      "criteriaDone": 8,
+      "criteriaTotal": 8,
       "acceptanceCriteria": [
         {
           "text": "`compactSrt()` strips SRT indices/markup and formats cues as `[HH:MM:SS] text`, throwing if no valid cues exist",
+          "done": true
+        },
+        {
+          "text": "`METADATA_PROMPT` and `buildVideoUrlPrompt()` instruct the model to write in a warm, conversational social-media-manager voice for the speaker's channel while preserving the supplied title",
           "done": true
         },
         {
@@ -138,6 +150,10 @@
         },
         {
           "text": "All agent responses are parsed and validated against `metadataSchema` via `parseMetadataResponse()`",
+          "done": true
+        },
+        {
+          "text": "`RateLimiter` paces AI requests per `AI_RPM_LIMIT`, retries transient `429` responses up to `AI_MAX_RETRIES` times with `Retry-After` / exponential backoff, and all adapters classify HTTP `429` into `MetadataGenerationError` (`rate_limited`)",
           "done": true
         }
       ]
@@ -173,7 +189,7 @@
           "done": true
         },
         {
-          "text": "`YouTubeQuotaExceededError` aborts the current scan immediately rather than attempting remaining videos; per-video non-quota errors are logged without crashing the service",
+          "text": "`YouTubeQuotaExceededError` aborts the current scan immediately rather than attempting remaining videos; `quota_exhausted` and exhausted `rate_limited` AI errors stop the remaining batch after surfacing an error card; other per-video errors are logged without crashing the service",
           "done": true
         }
       ]
@@ -191,15 +207,15 @@
         "REQ-005"
       ],
       "blockedBy": [],
-      "criteriaDone": 6,
-      "criteriaTotal": 6,
+      "criteriaDone": 7,
+      "criteriaTotal": 7,
       "acceptanceCriteria": [
         {
           "text": "Middleware ignores all messages and rejects callback queries from chats other than `TELEGRAM_CHAT_ID`",
           "done": true
         },
         {
-          "text": "`/scan` triggers an independent manual scan without altering the daily schedule",
+          "text": "`/scan` triggers an independent manual scan without altering the daily schedule; `/find [all|public|unlisted|private] <query>` searches channel uploads and opens any video as an editable draft card",
           "done": true
         },
         {
@@ -207,7 +223,7 @@
           "done": true
         },
         {
-          "text": "Approval cards display draft metadata with inline buttons for **Publish**, **Cancel**, and **Edit** (`title`, `summary`, `chapters`, `hashtags`, `tags`)",
+          "text": "Styled HTML approval cards distinguish Shorts (`⚡`) from long videos (`🎬`), render thumbnail link previews, and provide inline buttons for **Publish**, **Discard**, **Visibility** (`public`/`unlisted`/`private`), and **Edit** (`title`, `summary`, `chapters` when applicable, `hashtags`, `tags`)",
           "done": true
         },
         {
@@ -215,7 +231,11 @@
           "done": true
         },
         {
-          "text": "Pressing **Publish** updates the YouTube video once (guarded against double-clicks), removes the draft from `MemoryDraftStore`, and updates the card; pressing **Cancel** discards the draft without touching YouTube",
+          "text": "Pressing **Publish** updates the YouTube video (and optional `privacyStatus`) once (guarded against double-clicks), removes the draft from `MemoryDraftStore`, and updates the card; pressing **Discard** discards the draft without touching YouTube; **Dismiss** on error cards deletes the message (falling back to editing after 48h)",
+          "done": true
+        },
+        {
+          "text": "Supports Telegram webhook mode (`TELEGRAM_WEBHOOK_URL` + `createWebhookRouter` `/webhook`, `/scan`, `/health`) as well as long-polling fallback, with `bot.catch()` and expired callback query resilience",
           "done": true
         }
       ]
@@ -253,21 +273,21 @@
       "title": "Candidate Enrichment Without Caption Downloads",
       "weight": 2,
       "priority": "P1",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "REQ-002"
       ],
       "blockedBy": [],
-      "criteriaDone": 0,
+      "criteriaDone": 2,
       "criteriaTotal": 2,
       "acceptanceCriteria": [
         {
-          "text": "`VideoCandidate` includes canonical YouTube URL and optional thumbnail URL",
-          "done": false
+          "text": "`VideoCandidate` includes canonical YouTube URL, optional thumbnail URL, and optional `durationSeconds` parsed from `contentDetails.duration`",
+          "done": true
         },
         {
           "text": "Discovery flow does not call `captions.list` or `captions.download`",
-          "done": false
+          "done": true
         }
       ]
     },
@@ -276,28 +296,26 @@
       "title": "Gemini Interactions API Video URL Input & Discriminated Result Contract",
       "weight": 5,
       "priority": "P1",
-      "status": "blocked",
+      "status": "done",
       "dependsOn": [
         "REQ-004",
         "REQ-008"
       ],
-      "blockedBy": [
-        "REQ-008"
-      ],
-      "criteriaDone": 0,
+      "blockedBy": [],
+      "criteriaDone": 3,
       "criteriaTotal": 3,
       "acceptanceCriteria": [
         {
           "text": "Gemini adapter sends the public YouTube URL as a video input to the Interactions API using a supported model",
-          "done": false
+          "done": true
         },
         {
           "text": "Responses are parsed with a discriminated Zod schema (`success` vs `error` with codes `transcript_unavailable`, `video_unavailable`, `unsupported_video`, `generation_failed`)",
-          "done": false
+          "done": true
         },
         {
           "text": "Backend classifies retryability and sanitizes error messages without exposing credentials or raw payloads",
-          "done": false
+          "done": true
         }
       ]
     },
@@ -306,36 +324,34 @@
       "title": "Telegram Error Cards & Bounded Manual Retries",
       "weight": 3,
       "priority": "P1",
-      "status": "blocked",
+      "status": "done",
       "dependsOn": [
         "REQ-006",
         "REQ-009"
       ],
-      "blockedBy": [
-        "REQ-009"
-      ],
-      "criteriaDone": 0,
+      "blockedBy": [],
+      "criteriaDone": 5,
       "criteriaTotal": 5,
       "acceptanceCriteria": [
         {
           "text": "Error cards display video title, public URL, thumbnail (when available), and a concise safe error reason",
-          "done": false
+          "done": true
         },
         {
           "text": "**Retry** button is shown only for recoverable failures and capped at 3 manual attempts per video (no automatic retries)",
-          "done": false
+          "done": true
         },
         {
           "text": "Concurrent duplicate retry callbacks for the same video are prevented",
-          "done": false
+          "done": true
         },
         {
           "text": "Successful retry replaces the error card with the standard approval card",
-          "done": false
+          "done": true
         },
         {
           "text": "Deterministic unit/integration tests cover permanent vs recoverable failures, retry limits, duplicate retry protection, and recovery to approval",
-          "done": false
+          "done": true
         }
       ]
     }
